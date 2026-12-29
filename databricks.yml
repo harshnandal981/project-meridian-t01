@@ -1,2 +1,18 @@
 bundle:
   name: project-meridian-t01
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog_name:
+    description: Unity Catalog catalog for Meridian.
+  schema_name:
+    description: Unity Catalog schema for Meridian.
+
+targets:
+  dev:
+    default: true
+    mode: development
+  prod:
+    mode: production

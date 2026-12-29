@@ -1,15 +1,21 @@
 # Project Meridian
 
-Scaffold for the phased Databricks data engineering project. Implementation is intentionally left for the corresponding project phases.
+Initial scaffold for the Meridian Databricks Asset Bundle and lakehouse workflow. Notebook and resource files document intended responsibilities; pipeline logic, job dependencies, and workspace-specific settings remain to be configured.
 
 ## Layout
 
-- `src/notebooks/01_landing_simulator.py` — Phase 1 landing-file and drift/late-data simulator
-- `src/pipeline/01_bronze.py` — Phase 1 Bronze streaming tables
-- `src/pipeline/02_silver.py` — Phase 2 Silver cleaning, quarantine, and SCD2
-- `src/pipeline/03_gold.py` — Phase 3 Gold star schema and anomaly metrics
-- `src/sql/metric_views.sql` — Phase 3 Gold metric view
-- `src/sql/gov_setup.sql` — Phase 4 governance setup
-- `src/sql/dq_gate.sql` — Phase 5 data quality gate
-- `databricks.yml` — Phase 5 Databricks bundle configuration
-- `evidence/` — Phase evidence (do not store credentials)
+- `databricks.yml` — bundle name, catalog/schema variables, and development/production targets.
+- `resources/` — Unity Catalog schema/volume, pipeline, and end-to-end job resource definitions.
+- `src/gov/` — governance notebook for tags, entitlements, row- and column-level security, grants, and audit.
+- `src/landing/` — parameterized landing and data-quality scenarios.
+- `src/bronze/`, `src/silver/`, and `src/gold/` — medallion pipeline notebooks.
+- `src/metrics/` — metric-view definition and reconciliation notebook.
+- `src/vdp/` — Lakeflow Designer hourly-demand preparation.
+- `src/ops/` — gold data-quality gate.
+- `evidence/` — phase screenshots and credential-free Power BI exports.
+
+Earlier phase-oriented placeholder files under `src/notebooks/`, `src/pipeline/`, and `src/sql/` are retained.
+
+## Next configuration
+
+Set `catalog_name` and `schema_name` for the deployment target, then complete the resource definitions and notebook implementations for the target Databricks workspace.

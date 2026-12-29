@@ -1,0 +1,9 @@
+# Databricks bundle state and local configuration
+.databricks/
+.bundle/
+.env
+
+# Local Python and notebook artifacts
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/

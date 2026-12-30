@@ -1,2 +1,103 @@
-# TODO: Define the end-to-end job DAG and its task dependencies.
-resources: {}
+resources:
+  jobs:
+    meridian_job:
+      name: meridian_t${var.trainee}_job
+      description: "End-to-end governed Medallion orchestration for Meridian Mobility (Package 01)."
+      max_concurrent_runs: 1
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: trainee
+          default: ${var.trainee}
+        - name: batch_number
+          default: "AUTO"
+        - name: rows_per_batch
+          default: "1000"
+        - name: min_trip_miles
+          default: "0.1"
+        - name: simulate_failure
+          default: "false"
+
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: "UTC"
+        pause_status: PAUSED
+
+      email_notifications:
+        on_failure:
+          - ${var.notify_email}
+
+      tasks:
+        - task_key: governance_setup
+          description: "Ensure governed tags, entitlements, and RLS/CLS functions exist."
+          notebook_task:
+            notebook_path: ../src/gov/governance_notebook.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              trainee: "{{job.parameters.trainee}}"
+
+        - task_key: file_landing
+          description: "Land chosen or next incremental batch into Managed Volume."
+          depends_on:
+            - task_key: governance_setup
+          notebook_task:
+            notebook_path: ../src/landing/landing_notebook.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              batch_number: "{{job.parameters.batch_number}}"
+              rows_per_batch: "{{job.parameters.rows_per_batch}}"
+
+        - task_key: medallion_pipeline
+          description: "Incremental Bronze -> Silver -> Ops -> Gold Lakeflow pipeline update."
+          depends_on:
+            - task_key: file_landing
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.meridian_pipeline.id}
+            full_refresh: false
+
+        - task_key: metric_views
+          description: "Deploy/refresh Unity Catalog Gold Metric View and verify reconciliation."
+          depends_on:
+            - task_key: medallion_pipeline
+          notebook_task:
+            notebook_path: ../src/metrics/metric_views_notebook.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: visual_data_prep
+          description: "Execute Lakeflow Designer no-code hourly demand profile into gold.vdp_hourly_demand."
+          depends_on:
+            - task_key: medallion_pipeline
+          notebook_task:
+            notebook_path: ../src/vdp/vdp_hourly_demand.designer.ipynb
+            source: WORKSPACE
+            base_parameters:
+              min_trip_miles: "{{job.parameters.min_trip_miles}}"
+
+        - task_key: enforce_gold_governance
+          description: "Re-verify RLS filters, CLS masks, and information_schema audit after VDP overwrite."
+          depends_on:
+            - task_key: metric_views
+            - task_key: visual_data_prep
+          notebook_task:
+            notebook_path: ../src/gov/governance_notebook.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              trainee: "{{job.parameters.trainee}}"
+
+        - task_key: data_quality_gate
+          description: "Audit Gold & Ops invariants and fail run on any breach."
+          depends_on:
+            - task_key: enforce_gold_governance
+          notebook_task:
+            notebook_path: ../src/ops/quality_gate_notebook.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              job_run_id: "{{job.run_id}}"
+              simulate_failure: "{{job.parameters.simulate_failure}}"

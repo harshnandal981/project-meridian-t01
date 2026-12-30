@@ -1,2 +1,18 @@
-# TODO: Define the pipeline over the bronze, silver, and gold notebooks.
-resources: {}
+resources:
+  pipelines:
+    meridian_pipeline:
+      name: meridian_t${var.trainee}_pipeline
+      catalog: ${var.catalog}
+      schema: dev_harsh_d_a_bronze
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        meridian.catalog: ${var.catalog}
+      libraries:
+        - notebook:
+            path: ../src/bronze/bronze_notebook.ipynb
+        - notebook:
+            path: ../src/silver/silver_notebook.ipynb
+        - notebook:
+            path: ../src/gold/gold_notebook.ipynb
